@@ -1,10 +1,10 @@
 import streamlit as st
 
-st.set_page_config(page_title="Custom Calculator", page_icon="🧮")
+st.set_page_config(page_title="Stable Calculator", page_icon="🧮")
 
-# -----------------------------
-# 상태 초기화
-# -----------------------------
+# ============================
+# STATE INIT
+# ============================
 if "expression" not in st.session_state:
     st.session_state.expression = ""
 
@@ -14,46 +14,41 @@ if "result" not in st.session_state:
 if "locked" not in st.session_state:
     st.session_state.locked = False
 
+if "input_buffer" not in st.session_state:
+    st.session_state.input_buffer = None
 
-# -----------------------------
-# 계산 함수
-# -----------------------------
+
+# ============================
+# CORE LOGIC
+# ============================
 def safe_calc(expr):
     try:
-        result = eval(expr)
-
-        if result == 0:
+        res = eval(expr)
+        if res == 0:
             return "계산 불가"
-
-        return result
+        return res
     except:
         return "계산 불가"
 
 
-def add(val):
+def add_number(n):
     if st.session_state.locked:
         return
+    st.session_state.expression += str(n)
 
-    st.session_state.expression += str(val)
 
-
-def set_op(op):
+def add_operator(op):
     if st.session_state.locked:
         return
-
     if st.session_state.expression == "":
         return
-
     st.session_state.expression += op
 
 
 def calculate():
     if st.session_state.expression == "":
         return
-
-    res = safe_calc(st.session_state.expression)
-
-    st.session_state.result = res
+    st.session_state.result = safe_calc(st.session_state.expression)
     st.session_state.locked = True
 
 
@@ -63,37 +58,55 @@ def reset():
     st.session_state.locked = False
 
 
-def unlock_continue():
-    # 결과를 다음 연산 시작값으로 사용
+def continue_calc():
     if st.session_state.result != "계산 불가":
         st.session_state.expression = str(st.session_state.result)
     else:
         st.session_state.expression = ""
-
     st.session_state.result = None
     st.session_state.locked = False
 
 
-# -----------------------------
-# UI
-# -----------------------------
-st.markdown(
-    """
-    <style>
-    body {background-color: black;}
-    .big-text {font-size: 32px; color: white;}
-    .result-text {font-size: 28px; color: #00ffcc;}
-    button {border-radius: 50% !important;}
-    </style>
-    """,
-    unsafe_allow_html=True
-)
+# ============================
+# BUFFER HANDLER (핵심 수정 포인트)
+# ============================
+def handle_input():
+    val = st.session_state.input_buffer
+    if val is None:
+        return
 
-st.title("🧮 Custom Calculator")
+    if val.isdigit():
+        add_number(val)
+    else:
+        add_operator(val)
 
-# -----------------------------
-# 표시 영역 (좌: 입력 / 우: 결과)
-# -----------------------------
+    st.session_state.input_buffer = None
+
+
+# ============================
+# BUTTON PRESS WRAPPER
+# ============================
+def press(val):
+    st.session_state.input_buffer = val
+
+
+# ============================
+# UI STYLE
+# ============================
+st.markdown("""
+<style>
+body { background-color: black; }
+button {
+    border-radius: 50% !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+st.title("🧮 Stable Calculator")
+
+# ============================
+# DISPLAY
+# ============================
 col1, col2 = st.columns(2)
 
 with col1:
@@ -107,27 +120,26 @@ with col2:
 
 st.markdown("---")
 
-
-# -----------------------------
-# 숫자 버튼 (배치 규칙 반영)
-# -----------------------------
+# ============================
+# NUMPAD (개선됨)
+# ============================
 colA, colB, colC, colD = st.columns(4)
 
 with colA:
-    if st.button("1"): add("1")
-    if st.button("4"): add("4")
-    if st.button("7"): add("7")
+    if st.button("1"): press("1")
+    if st.button("4"): press("4")
+    if st.button("7"): press("7")
 
 with colB:
-    if st.button("2"): add("2")
-    if st.button("5"): add("5")
-    if st.button("8"): add("8")
-    if st.button("0"): add("0")
+    if st.button("2"): press("2")
+    if st.button("5"): press("5")
+    if st.button("8"): press("8")
+    if st.button("0"): press("0")
 
 with colC:
-    if st.button("3"): add("3")
-    if st.button("6"): add("6")
-    if st.button("9"): add("9")
+    if st.button("3"): press("3")
+    if st.button("6"): press("6")
+    if st.button("9"): press("9")
 
 with colD:
     pass
@@ -135,56 +147,53 @@ with colD:
 
 st.markdown("---")
 
+# ============================
+# OPERATORS
+# ============================
+c1, c2, c3, c4 = st.columns(4)
 
-# -----------------------------
-# 연산 버튼 (노랑)
-# -----------------------------
-col1, col2, col3, col4 = st.columns(4)
+with c1:
+    if st.button("+"): press("+")
 
-with col1:
-    if st.button("+"):
-        set_op("+")
+with c2:
+    if st.button("-"): press("-")
 
-with col2:
-    if st.button("-"):
-        set_op("-")
+with c3:
+    if st.button("*"): press("*")
 
-with col3:
-    if st.button("*"):
-        set_op("*")
-
-with col4:
-    if st.button("/"):
-        set_op("/")
+with c4:
+    if st.button("/"): press("/")
 
 
 st.markdown("---")
 
+# ============================
+# SPECIAL BUTTONS
+# ============================
+c1, c2, c3 = st.columns(3)
 
-# -----------------------------
-# 특수 버튼
-# -----------------------------
-col1, col2, col3 = st.columns(3)
+with c1:
+    if st.button("(-)"): press("-")
 
-with col1:
-    if st.button("(-)"):
-        add("-")
-
-with col2:
-    if st.button("DEL", type="primary"):
+with c2:
+    if st.button("DEL"):
         reset()
 
-with col3:
+with c3:
     if st.button("="):
         calculate()
 
-
-# -----------------------------
-# 결과 후 상태 처리
-# -----------------------------
+# ============================
+# RESULT LOCK FLOW
+# ============================
 if st.session_state.locked:
     st.markdown("---")
-    st.success("결과 생성 완료")
+    st.success("계산 완료")
 
-    if st.button("➡ 계속 계산하기"):
-        unlock_continue()
+    if st.button("➡ 계속 계산"):
+        continue_calc()
+
+# ============================
+# 🔥 IMPORTANT: BUFFER 처리 (이게 핵심)
+# ============================
+handle_input()
